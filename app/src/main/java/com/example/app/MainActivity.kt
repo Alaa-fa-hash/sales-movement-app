@@ -74,6 +74,7 @@ import org.apache.poi.xssf.usermodel.XSSFCellStyle
 import org.apache.poi.xssf.usermodel.XSSFColor
 import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -105,8 +106,10 @@ class MainActivity : ComponentActivity() {
 private fun SalesMovementApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val preferences = remember { context.getSharedPreferences("sales_movement_data", Context.MODE_PRIVATE) }
-    val date = remember { SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date()) }
-    val dateKey = remember { SimpleDateFormat("yyyyMMdd", Locale.US).format(Date()) }
+    val currentDate = remember { Date() }
+    val date = remember { SimpleDateFormat("dd/MM/yyyy", Locale.US).format(currentDate) }
+    val dateKey = remember { SimpleDateFormat("yyyyMMdd", Locale.US).format(currentDate) }
+    val displayDate = remember { arabicDisplayDate(currentDate) }
     var catalog by remember { mutableStateOf(loadCatalog(preferences)) }
     val quantities = remember { mutableStateMapOf<String, String>().apply { putAll(loadDay(preferences, dateKey)) } }
     var message by remember { mutableStateOf("") }
@@ -151,7 +154,7 @@ private fun SalesMovementApp() {
     MaterialTheme {
         Surface(Modifier.fillMaxSize(), color = Page) {
             Column(Modifier.fillMaxSize()) {
-                if (selectedTab != SalesTab.SPECIAL) Header(date)
+                if (selectedTab != SalesTab.SPECIAL) Header(displayDate)
                 SummaryBar(dailyTotals, specialTotal)
                 if (selectedTab != SalesTab.SPECIAL) {
                     Actions(
@@ -438,6 +441,12 @@ private fun sanitizeQuantity(value: String, allowDecimal: Boolean): String {
 }
 private fun formatMoney(value: Double): String = String.format(Locale.US, "%,.0f", value)
 private fun dateLabel(key: String): String = runCatching { SimpleDateFormat("dd/MM/yyyy", Locale.US).format(SimpleDateFormat("yyyyMMdd", Locale.US).parse(key)!!) }.getOrDefault(key)
+private fun arabicDisplayDate(date: Date): String {
+    val calendar = Calendar.getInstance().apply { time = date }
+    val weekdays = listOf("الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
+    val months = listOf("كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول")
+    return "${weekdays[calendar.get(Calendar.DAY_OF_WEEK) - 1]} — ${calendar.get(Calendar.DAY_OF_MONTH)} ${months[calendar.get(Calendar.MONTH)]} ${calendar.get(Calendar.YEAR)}"
+}
 
 private fun buildProducts(catalog: List<MaterialCatalog>): List<ProductLine> = catalog.groupBy { it.code }.map { (code, items) ->
     fun merged(unit: MaterialUnit): MaterialCatalog? {
