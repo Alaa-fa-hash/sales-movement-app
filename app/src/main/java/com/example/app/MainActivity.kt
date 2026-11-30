@@ -106,17 +106,17 @@ class MainActivity : ComponentActivity() {
 private fun SalesMovementApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val preferences = remember { context.getSharedPreferences("sales_movement_data", Context.MODE_PRIVATE) }
-    val currentDate = remember { Date() }
-    val date = remember { SimpleDateFormat("dd/MM/yyyy", Locale.US).format(currentDate) }
-    val dateKey = remember { SimpleDateFormat("yyyyMMdd", Locale.US).format(currentDate) }
-    val displayDate = remember { arabicDisplayDate(currentDate) }
     var catalog by remember { mutableStateOf(loadCatalog(preferences)) }
-    val quantities = remember { mutableStateMapOf<String, String>().apply { putAll(loadDay(preferences, dateKey)) } }
+    val reportDate = remember(catalog) { catalog.firstNotNullOfOrNull { it.sourceDate?.let(::parseImportedDate) } ?: Date() }
+    val date = remember(reportDate) { SimpleDateFormat("dd/MM/yyyy", Locale.US).format(reportDate) }
+    val dateKey = remember(reportDate) { SimpleDateFormat("yyyyMMdd", Locale.US).format(reportDate) }
+    val displayDate = remember(reportDate) { arabicDisplayDate(reportDate) }
+    val quantities = remember(dateKey) { mutableStateMapOf<String, String>().apply { putAll(loadDay(preferences, dateKey)) } }
     var message by remember { mutableStateOf("") }
     var historyOpen by remember { mutableStateOf(false) }
     var newTaskConfirm by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf(SalesTab.TOTAL) }
-    val specialSales = remember {
+    val specialSales = remember(dateKey) {
         mutableStateListOf<SpecialSaleDraft>().apply {
             addAll(loadSpecialSales(preferences, dateKey))
             if (isEmpty()) add(SpecialSaleDraft())
@@ -441,6 +441,9 @@ private fun sanitizeQuantity(value: String, allowDecimal: Boolean): String {
 }
 private fun formatMoney(value: Double): String = String.format(Locale.US, "%,.0f", value)
 private fun dateLabel(key: String): String = runCatching { SimpleDateFormat("dd/MM/yyyy", Locale.US).format(SimpleDateFormat("yyyyMMdd", Locale.US).parse(key)!!) }.getOrDefault(key)
+private fun parseImportedDate(value: String): Date? = listOf("dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "d-M-yyyy", "yyyy-MM-dd").firstNotNullOfOrNull { pattern ->
+    runCatching { SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(value.trim()) }.getOrNull()
+}
 private fun arabicDisplayDate(date: Date): String {
     val calendar = Calendar.getInstance().apply { time = date }
     val weekdays = listOf("الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
@@ -481,11 +484,11 @@ private fun calculateTotals(products: List<ProductLine>, q: Map<String, String>)
     return Totals(wholesale, retail, wholesale + retail)
 }
 
-private fun saveCatalog(p: android.content.SharedPreferences, items: List<MaterialCatalog>) = p.edit().putString("catalog", items.joinToString("\n") { listOf(it.code, it.name, it.unit.label, it.costPrice ?: "", it.wholesalePrice ?: "", it.retailPrice ?: "").joinToString("|") }).apply()
+private fun saveCatalog(p: android.content.SharedPreferences, items: List<MaterialCatalog>) = p.edit().putString("catalog", items.joinToString("\n") { listOf(it.code, it.name, it.unit.label, it.costPrice ?: "", it.wholesalePrice ?: "", it.retailPrice ?: "", it.sourceDate ?: "").joinToString("|") }).apply()
 private fun loadCatalog(p: android.content.SharedPreferences): List<MaterialCatalog> = p.getString("catalog", "").orEmpty().lineSequence().mapNotNull { line ->
     val a = line.split('|'); if (a.size < 6) return@mapNotNull null
     val unit = MaterialUnit.from(a[2]); if (unit == MaterialUnit.OTHER) return@mapNotNull null
-    MaterialCatalog(a[0], a[1], unit, a[3].toDoubleOrNull(), a[4].toDoubleOrNull(), a[5].toDoubleOrNull())
+    MaterialCatalog(a[0], a[1], unit, a[3].toDoubleOrNull(), a[4].toDoubleOrNull(), a[5].toDoubleOrNull(), a.getOrNull(6)?.ifBlank { null })
 }.toList()
 private fun saveDay(p: android.content.SharedPreferences, day: String, q: Map<String, String>, t: Totals, specialSales: List<SpecialSaleDraft>) {
     p.edit()

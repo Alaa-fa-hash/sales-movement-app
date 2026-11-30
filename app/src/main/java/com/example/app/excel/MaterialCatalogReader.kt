@@ -37,8 +37,9 @@ class MaterialCatalogReader(private val contentResolver: ContentResolver) {
                     val code = value(row, "رمز المادة").trim()
                     val name = value(row, "اسم المادة").trim()
                     val unit = MaterialUnit.from(value(row, "الوحدة"))
+                    val sourceDate = optionalValue(row, "التاريخ").trim().ifBlank { null }
                     if (code.isBlank() || name.isBlank() || unit == MaterialUnit.OTHER) continue
-                    add(MaterialCatalog(code, name, unit, parsePrice(optionalValue(row, "سعر التكلفة")), parsePrice(value(row, "سعر الجملة")), parsePrice(value(row, "سعر المفرق"))))
+                    add(MaterialCatalog(code, name, unit, parsePrice(optionalValue(row, "سعر التكلفة")), parsePrice(value(row, "سعر الجملة")), parsePrice(value(row, "سعر المفرق")), sourceDate))
                 }
             }
         }

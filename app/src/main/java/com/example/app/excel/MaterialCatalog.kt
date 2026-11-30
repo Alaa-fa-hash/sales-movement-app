@@ -8,6 +8,7 @@ data class MaterialCatalog(
     val costPrice: Double?,
     val wholesalePrice: Double?,
     val retailPrice: Double?,
+    val sourceDate: String? = null,
 )
 
 enum class MaterialUnit(val label: String) {
